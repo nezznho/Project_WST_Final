@@ -24,6 +24,20 @@ Base URL (local): `http://localhost:8080`. Every admin route lives under **`/api
 | PUT | `/api/v1/me/password` | `{ current_password, password, password_confirmation }`. Uses the password policy from Settings. |
 | GET | `/branding` | Public: office name, logo URL, maintenance flag. |
 
+## Token authentication (Postman and other API clients)
+
+These routes use a **Bearer token** instead of the cookie session, so no CSRF step is needed. Send `Accept: application/json`, then put the returned `access_token` in Postman under **Authorization → Bearer Token**. Tokens expire after `SANCTUM_TOKEN_EXPIRATION` minutes (default 1440 = 24 hours). Every `/api/v1/...` route, admin routes included, accepts the token.
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/api/v1/auth/register` | Public. `{ first_name, last_name, email, password, password_confirmation, middle_name?, username?, contact_number? }` → 201 with `data.access_token`. Always creates a **citizen** account: no staff or admin access. |
+| POST | `/api/v1/auth/login` | Public. `{ login (email or username), password }` → `data.access_token`. Same lockout, inactive-account and maintenance checks as `/login`. |
+| GET | `/api/v1/auth/me` | The user that owns the token, with `roles[]` and `permissions[]`. |
+| POST | `/api/v1/auth/refresh` | Revokes the current token and returns a new one. |
+| POST | `/api/v1/auth/logout` | Revokes the current token. |
+
+Rate limit: 5 attempts per minute on register and login.
+
 ## Admin endpoints
 
 | # | Method | Path | Permission | Filters / body |

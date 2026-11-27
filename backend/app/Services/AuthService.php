@@ -32,6 +32,23 @@ class AuthService
      */
     public function login(Request $request, string $login, string $password, bool $remember = false): User
     {
+        $user = $this->authenticate($request, $login, $password);
+
+        Auth::guard('web')->login($user, $remember);
+        $request->session()->regenerate(); // prevents session fixation
+
+        return $user;
+    }
+
+    /**
+     * Run every login check (lockout, password, status, maintenance) and record the
+     * result, without starting a session. Shared by the SPA login above and the token
+     * login (POST /api/v1/auth/login) used by API clients such as Postman.
+     *
+     * @throws ValidationException when the login fails for any reason
+     */
+    public function authenticate(Request $request, string $login, string $password): User
+    {
         $user = User::query()
             ->where('email', $login)
             ->orWhere('username', $login)
@@ -71,9 +88,6 @@ class AuthService
         }
 
         // 6. Success
-        Auth::guard('web')->login($user, $remember);
-        $request->session()->regenerate(); // prevents session fixation
-
         $user->forceFill([
             'failed_login_attempts' => 0,
             'locked_until' => null,
@@ -88,16 +102,20 @@ class AuthService
 
     public function logout(Request $request): void
     {
-        $user = $request->user();
-
-        if ($user) {
-            $this->recordAttempt($request, $user, $user->email, LoginActivity::STATUS_LOGOUT);
-            $this->audit->log('logout', 'auth', $user, description: 'Signed out', userId: $user->id);
-        }
+        $this->recordLogout($request, $request->user());
 
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+    }
+
+    /** Write a logout to login_activities and the audit trail. */
+    public function recordLogout(Request $request, ?User $user): void
+    {
+        if ($user) {
+            $this->recordAttempt($request, $user, $user->email, LoginActivity::STATUS_LOGOUT);
+            $this->audit->log('logout', 'auth', $user, description: 'Signed out', userId: $user->id);
+        }
     }
 
     private function registerFailedAttempt(User $user): void

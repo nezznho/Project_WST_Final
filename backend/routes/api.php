@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\V1\Admin\ServiceController;
 use App\Http\Controllers\Api\V1\Admin\SettingController;
 use App\Http\Controllers\Api\V1\Admin\StaffController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
+use App\Http\Controllers\Api\V1\Auth\TokenAuthController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -30,6 +31,18 @@ use Illuminate\Support\Facades\Route;
 | Every /admin route passes: auth:sanctum -> active -> password.changed
 | -> role:super_admin -> permission:<module.action>.
 */
+
+// ---- Bearer-token auth for API clients such as Postman (the SPA uses /login with cookies)
+Route::prefix('v1/auth')->name('auth.')->group(function () {
+    Route::post('register', [TokenAuthController::class, 'register'])->middleware('throttle:login')->name('register');
+    Route::post('login', [TokenAuthController::class, 'login'])->middleware('throttle:login')->name('login');
+
+    Route::middleware(['auth:sanctum', 'active'])->group(function () {
+        Route::get('me', [TokenAuthController::class, 'me'])->name('me');
+        Route::post('refresh', [TokenAuthController::class, 'refresh'])->name('refresh');
+        Route::post('logout', [TokenAuthController::class, 'logout'])->name('logout');
+    });
+});
 
 Route::prefix('v1')->middleware(['auth:sanctum', 'active'])->group(function () {
 
