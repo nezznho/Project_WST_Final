@@ -50,7 +50,8 @@ return [
     |
     */
 
-    'expiration' => null,
+    // Bearer tokens from /api/v1/auth/* expire after this many minutes (session cookies are not affected)
+    'expiration' => env('SANCTUM_TOKEN_EXPIRATION', 1440),
 
     /*
     |--------------------------------------------------------------------------
